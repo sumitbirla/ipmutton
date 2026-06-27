@@ -179,6 +179,10 @@
     .cmd .copy:hover{color:var(--text);border-color:var(--muted)}
     .cmd .copy.done{color:var(--signal);border-color:var(--signal)}
     .cmd .copy:focus-visible{outline:2px solid var(--v6);outline-offset:2px}
+    .cmd .give{flex:none;color:var(--v6);font:700 .64rem/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;user-select:none}
+    .cmd .go{flex:none;border:1px solid var(--v6);background:transparent;color:var(--v6);font:700 .64rem/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;padding:7px 10px;border-radius:6px;cursor:pointer;text-decoration:none;transition:color .2s,border-color .2s}
+    .cmd .go:hover{color:var(--text);border-color:var(--text)}
+    .cmd .go:focus-visible{outline:2px solid var(--v6);outline-offset:2px}
 
     .more{margin-top:16px}
     .more>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 22px;background:linear-gradient(180deg,var(--panel),var(--panel-2));border:1px solid var(--line);border-radius:16px;cursor:pointer;list-style:none;color:var(--muted);font-size:.72rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase}
@@ -187,6 +191,7 @@
     .more>summary:focus-visible{outline:2px solid var(--v6);outline-offset:3px}
     .more .chev{transition:transform .25s ease;font-size:1.25rem;line-height:1;color:var(--v6)}
     .more[open]>summary .chev{transform:rotate(90deg)}
+    .more>summary .heart{color:#e23b3b;margin-right:.6em;font-size:1.05em;line-height:1}
 
     @media(max-width:680px){.hero{grid-template-columns:1fr}.diag{grid-template-columns:1fr 1fr}footer{flex-direction:column;gap:6px}}
     @media(max-width:380px){.diag{grid-template-columns:1fr}}
@@ -271,6 +276,18 @@
       <div class="cmd"><span class="prompt">$</span><code>curl 'https://ipmutton.com/?format=json'</code><span class="cmd-note">JSON · works on any URL</span><button class="copy" type="button" aria-label="Copy command">Copy</button></div>
       <div class="cmd"><span class="prompt">$</span><code>curl https://v4.ipmutton.com</code><span class="cmd-note">Force IPv4</span><button class="copy" type="button" aria-label="Copy command">Copy</button></div>
       <div class="cmd"><span class="prompt">$</span><code>curl https://v6.ipmutton.com</code><span class="cmd-note">Force IPv6</span><button class="copy" type="button" aria-label="Copy command">Copy</button></div>
+    </div>
+  </section>
+  </details>
+
+  <details class="more">
+  <summary><span><span class="heart" aria-hidden="true">♥</span>Support</span><span class="chev" aria-hidden="true">▸</span></summary>
+  <section class="panel">
+    <h2 class="panel-title">Support this project</h2>
+    <p class="term-intro">ipmutton is free, ad-free, and runs no trackers. If it's useful to you, a tip toward the server bill is appreciated — never required.</p>
+    <div class="cmds">
+      <div class="cmd"><span class="give">PayPal</span><span class="cmd-note">one-time or monthly</span><a class="go" href="https://www.paypal.com/donate/?hosted_button_id=KPMPD93PAFJMY" target="_blank" rel="noopener noreferrer">Donate</a></div>
+      <div class="cmd"><span class="give">Bitcoin</span><code>bc1qgu9dnmj8dcu29a8q7v7uk3fg2g96n834rp7x55</code><span class="cmd-note">on-chain · BTC</span><button class="copy" type="button" aria-label="Copy Bitcoin address">Copy</button></div>
     </div>
   </section>
   </details>
