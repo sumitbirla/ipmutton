@@ -1,0 +1,29 @@
+[Unit]
+Description=IP connection information service
+After=network-online.target
+
+[Service]
+# No dedicated account needed: systemd allocates a throwaway unprivileged user
+# per run. The service writes nothing and only reads the world-readable GeoIP DBs.
+DynamicUser=true
+Environment=LISTEN_ADDR=127.0.0.1:8080
+Environment=PUBLIC_ORIGIN=https://ipmutton.com
+Environment=IPV4_URL=https://v4.ipmutton.com
+Environment=IPV6_URL=https://v6.ipmutton.com
+Environment=CITY_DB=/var/lib/GeoIP/GeoLite2-City.mmdb
+Environment=ASN_DB=/var/lib/GeoIP/GeoLite2-ASN.mmdb
+# Public IPs of this origin, used to geolocate the server for the round-trip context.
+# Replace these example addresses with your server's real public IPs (or omit to
+# disable the server pin). Optional — see the Configuration table in README.
+Environment=SERVER_IPV4=203.0.113.10
+Environment=SERVER_IPV6=2001:db8::1
+ExecStart=/usr/local/bin/ipmutton
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/lib/GeoIP
+
+[Install]
+WantedBy=multi-user.target

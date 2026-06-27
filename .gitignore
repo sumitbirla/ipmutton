@@ -1,0 +1,13 @@
+# build artifacts
+/ipcheck
+/ipmutton
+/ipmutton-linux-amd64
+
+# GeoIP databases (download separately via geoipupdate)
+*.mmdb
+
+# OS / editor cruft
+.DS_Store
+
+# Claude Code local settings
+.claude/settings.local.json

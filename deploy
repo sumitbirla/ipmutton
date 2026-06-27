@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Deploy the locally-built ipmutton binary:
+#   1. stop the service   2. install the binary to /usr/local/bin   3. start it
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+echo "Building ipmutton..."
+GOTOOLCHAIN=local CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o ipmutton .
+
+echo "Stopping ipmutton..."
+sudo systemctl stop ipmutton
+
+echo "Installing binary to /usr/local/bin/ipmutton..."
+sudo install -m 0755 ./ipmutton /usr/local/bin/ipmutton
+
+echo "Starting ipmutton..."
+sudo systemctl restart ipmutton
+
+sudo systemctl --no-pager status ipmutton
