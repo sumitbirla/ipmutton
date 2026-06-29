@@ -135,6 +135,8 @@
     .v.mono{font-family:var(--mono);font-size:.84rem}
     .v.wrap{white-space:pre-line;line-height:1.5}
     .v.dual{display:flex;flex-direction:column;gap:8px;white-space:normal}
+    .v.ok{color:var(--signal)}
+    .v.warn{color:var(--v4)}
     .leg{display:flex;gap:9px;align-items:baseline;min-width:0}
     .tag{flex:none;font:700 .58rem/1.5 var(--sans);letter-spacing:.08em;text-transform:uppercase;font-style:normal;padding:2px 7px;border-radius:5px}
     .tag.v4{color:var(--v4);background:color-mix(in srgb,var(--v4) 14%,transparent)}
@@ -249,6 +251,10 @@
     <div class="diag">
       <div class="stat"><span class="k">Network · ISP</span><span class="v wrap" id="network">{{if .Network}}{{.Network}}{{else}}—{{end}}</span></div>
       <div class="stat"><span class="k">Reverse DNS</span><span class="v mono wrap" id="rdns">—</span></div>
+      <div class="stat"><span class="k">Postal code</span><span class="v mono" id="postal">—</span></div>
+      <div class="stat"><span class="k">Time zone</span><span class="v mono" id="timezone">—</span></div>
+      <div class="stat"><span class="k">Local time</span><span class="v mono" id="localtime">—</span></div>
+      <div class="stat"><span class="k">Timezone check</span><span class="v" id="tzcheck">—</span></div>
       <div class="stat"><span class="k">Protocol</span><span class="v" id="protocol">{{if .Protocol}}{{.Protocol}}{{else}}—{{end}}</span></div>
       <div class="stat"><span class="k">Encryption</span><span class="v mono" id="encryption">{{if .Encryption}}{{.Encryption}}{{else}}—{{end}}</span></div>
       <div class="stat"><span class="k">Cloudflare edge</span><span class="v mono" id="cloudflare">—</span></div>
@@ -310,6 +316,17 @@ const locText=d=>[d?.geolocation?.city,d?.geolocation?.country].filter(Boolean).
 const ispText=d=>[d?.isp?.name,d?.isp?.asn?'AS'+d.isp.asn:''].filter(Boolean).join(' · ');
 // "City, Region, Country" -> "City, Country" for the compact map caption.
 const shortPlace=s=>{const p=(s||'').split(', ');return p.length>2?p[0]+', '+p[p.length-1]:s;};
+// ISO-3166 alpha-2 -> regional-indicator flag emoji (e.g. "US" -> 🇺🇸).
+const flagOf=cc=>(cc&&cc.length===2&&/^[a-z]{2}$/i.test(cc))?String.fromCodePoint(...[...cc.toUpperCase()].map(c=>0x1F1E6+c.charCodeAt(0)-65)):'';
+// The browser's own timezone, used to flag VPN/proxy use when it disagrees with the IP's.
+const browserTZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch{return '';}})();
+let ipTZ='';
+// Live wall-clock in the visitor's IP-derived time zone (ticks once a second).
+function tickClock(){
+  if(!ipTZ){ set('localtime','—'); return; }
+  try{ set('localtime',new Intl.DateTimeFormat([],{timeZone:ipTZ,hour:'2-digit',minute:'2-digit',second:'2-digit',weekday:'short'}).format(new Date())); }
+  catch{ set('localtime','—'); }
+}
 
 el('ua').textContent=navigator.userAgent||'—';
 el('browser').textContent=[
@@ -410,7 +427,8 @@ function render(v4,v6,main){
   const geo=v4||v6||main,g=geo?.geolocation||{};
   if(g.latitude!=null&&g.longitude!=null){
     userPt={lon:g.longitude,lat:g.latitude};
-    set('map-place',locText(v4)||locText(v6)||locText(main));
+    const flag=flagOf(g.country_code),place=locText(v4)||locText(v6)||locText(main);
+    set('map-place',(flag?flag+' ':'')+place);
     if(server&&server.latitude!=null&&server.longitude!=null){
       srvPt={lon:server.longitude,lat:server.latitude};
       set('server-place',shortPlace(server.location)); el('server-cap').hidden=false; el('map-arrow').hidden=false;
@@ -419,6 +437,18 @@ function render(v4,v6,main){
       dist.textContent=Math.round(km).toLocaleString()+' km'+(floor>0?' · ~'+floor+' ms floor':''); dist.hidden=false;
     }else{ el('server-cap').hidden=true; el('map-arrow').hidden=true; el('map-dist').hidden=true; }
   }
+  // Location detail from GeoIP: postal code, IANA time zone, and a live clock in
+  // that zone. ipTZ is stashed so the clock can keep ticking between refreshes.
+  set('postal',g.postal_code);
+  ipTZ=g.time_zone||'';
+  set('timezone',ipTZ);
+  tickClock();
+  // VPN/proxy hint with no third-party call: the IP's time zone vs the browser's.
+  // A mismatch is the classic tell that traffic is exiting somewhere you're not.
+  const tz=el('tzcheck');
+  if(!ipTZ||!browserTZ){ tz.textContent='—'; tz.className='v'; }
+  else if(ipTZ===browserTZ){ tz.textContent='✓ matches browser'; tz.className='v ok'; }
+  else{ tz.textContent='⚠ browser is '+browserTZ+' — possible VPN/proxy'; tz.className='v warn'; }
   // The map panel always occupies its space (reserved at first paint) and its
   // base is drawn on load, so adding pins/arc here never shifts the layout.
   drawMap();
@@ -458,6 +488,7 @@ function refresh(reset){
 drawMap();                                                                          // base map up front (no layout shift when data lands)
 refresh();                                                                          // initial load
 setInterval(pingAll,5000);                                                          // smooth round-trip
+setInterval(tickClock,1000);                                                        // live local-time clock
 setInterval(()=>{ if(document.visibilityState==='visible') refresh(); },30000);     // heartbeat
 window.addEventListener('online',()=>refresh(true));
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') refresh(); });

@@ -273,6 +273,8 @@ func (a *app) writeText(w http.ResponseWriter, r *http.Request) {
 		{"Network CIDR", fallback(out.ISP.Network)},
 		{"Reverse DNS", fallback(out.ReverseDNS)},
 		{"Location", fallback(locationText)},
+		{"Postal Code", fallback(out.Location.PostalCode)},
+		{"Time Zone", fallback(out.Location.TimeZone)},
 		{"Server", fallback(serverText)},
 		{"ISP / Network", fallback(ispText)},
 		{"HTTP", fallback(protocolText(out))},
