@@ -75,7 +75,7 @@
       --ground:#0c1b21; --panel:#11272e; --panel-2:#0f232a;
       --text:#e8f1f1; --muted:#88a1a5; --faint:#5d777c;
       --line:rgba(150,200,205,.12); --line-soft:rgba(150,200,205,.06);
-      --v4:#f4b34a; --v6:#46d6c5; --signal:#52e0a0;
+      --v4:#f4b34a; --v6:#46d6c5; --signal:#52e0a0; --warn:#ef8368;
       --mono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono","Cascadia Code",Menlo,Consolas,monospace;
       --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
     }
@@ -99,6 +99,7 @@
     .mark svg{width:22px;height:22px}
     .live{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:.72rem;font-weight:650;letter-spacing:.14em;text-transform:uppercase}
     .live .dot{width:8px;height:8px;border-radius:50%;background:var(--signal);animation:ping 2.4s ease-out infinite}
+    .live.stale .dot{background:var(--faint);animation:none;box-shadow:none}
     @keyframes ping{0%{box-shadow:0 0 0 0 rgba(82,224,160,.5)}70%{box-shadow:0 0 0 9px rgba(82,224,160,0)}100%{box-shadow:0 0 0 0 rgba(82,224,160,0)}}
 
     .eyebrow{margin:clamp(40px,8vw,68px) 2px 18px;color:var(--muted);font-size:.74rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;display:flex;align-items:center;gap:14px}
@@ -136,7 +137,7 @@
     .v.wrap{white-space:pre-line;line-height:1.5}
     .v.dual{display:flex;flex-direction:column;gap:8px;white-space:normal}
     .v.ok{color:var(--signal)}
-    .v.warn{color:var(--v4)}
+    .v.warn{color:var(--warn)}
     .leg{display:flex;gap:9px;align-items:baseline;min-width:0}
     .tag{flex:none;font:700 .58rem/1.5 var(--sans);letter-spacing:.08em;text-transform:uppercase;font-style:normal;padding:2px 7px;border-radius:5px}
     .tag.v4{color:var(--v4);background:color-mix(in srgb,var(--v4) 14%,transparent)}
@@ -203,7 +204,7 @@
       .panel{animation-delay:.12s}
       @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
     }
-    @media(prefers-reduced-motion:reduce){.live .dot{animation:none}.readout.pending{animation:none}}
+    @media(prefers-reduced-motion:reduce){.live .dot{animation:none}.readout.pending{animation:none}.meta{transition:none}.meta.flash{color:var(--muted)}}
   </style>
 </head>
 <body>
@@ -213,20 +214,20 @@
       <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7.2 8.2A4 4 0 0 1 14 5.8a3.4 3.4 0 0 1 4.2 4.4 3.8 3.8 0 0 1-1.7 7.2H8.2a4.6 4.6 0 0 1-1-9.2Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8 17.5v1.8m8-1.8v1.8M5.4 9.8 3.8 8.6M18.2 10l2-1.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
       IP Mutton
     </a>
-    <span class="live"><span class="dot" aria-hidden="true"></span>Live</span>
+    <span class="live" id="live"><span class="dot" aria-hidden="true"></span><span id="live-label">Live</span></span>
   </header>
 
   <h1 class="eyebrow">What's my IP address?</h1>
 
-  <section class="hero" aria-live="polite">
+  <section class="hero">
     <article class="card card-v4" id="ipv4-card">
       <div class="card-head"><span class="fam">IPv4</span><span class="fam-note">A record</span><button class="ip-copy" id="ipv4-copy" type="button" aria-label="Copy IPv4 address" hidden>Copy</button></div>
-      <div class="readout{{if not .IPv4}} pending{{end}}" id="ipv4">{{if .IPv4}}{{.IPv4}}{{else}}Acquiring…{{end}}</div>
+      <div class="readout{{if not .IPv4}} pending{{end}}" id="ipv4" aria-live="polite">{{if .IPv4}}{{.IPv4}}{{else}}Acquiring…{{end}}</div>
       <div class="meta" id="ipv4-meta">&nbsp;</div>
     </article>
     <article class="card card-v6" id="ipv6-card">
       <div class="card-head"><span class="fam">IPv6</span><span class="fam-note">AAAA record</span><button class="ip-copy" id="ipv6-copy" type="button" aria-label="Copy IPv6 address" hidden>Copy</button></div>
-      <div class="readout{{if not .IPv6}} pending{{end}}" id="ipv6">{{if .IPv6}}{{.IPv6}}{{else}}Acquiring…{{end}}</div>
+      <div class="readout{{if not .IPv6}} pending{{end}}" id="ipv6" aria-live="polite">{{if .IPv6}}{{.IPv6}}{{else}}Acquiring…{{end}}</div>
       <div class="meta" id="ipv6-meta">&nbsp;</div>
     </article>
   </section>
@@ -323,8 +324,13 @@ const flagOf=cc=>(cc&&cc.length===2&&/^[a-z]{2}$/i.test(cc))?String.fromCodePoin
 // The browser's own timezone, used to flag VPN/proxy use when it disagrees with the IP's.
 const browserTZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch{return '';}})();
 let ipTZ='';
+// Server clock ticks locally between refreshes: stash (server UTC − local now)
+// once per snapshot, then render local time + offset so it never looks frozen.
+let serverOffset=null;
+const fmtServer=()=>new Date(Date.now()+serverOffset).toISOString().slice(0,19)+'Z';
 // Live wall-clock in the visitor's IP-derived time zone (ticks once a second).
 function tickClock(){
+  if(serverOffset!=null) set('servertime',fmtServer());
   if(!ipTZ){ set('localtime','—'); return; }
   try{ set('localtime',new Intl.DateTimeFormat([],{timeZone:ipTZ,hour:'2-digit',minute:'2-digit',second:'2-digit',weekday:'short'}).format(new Date())); }
   catch{ set('localtime','—'); }
@@ -462,7 +468,8 @@ function render(v4,v6,main){
   set('protocol',[t.scheme,t.http_version].filter(Boolean).join(' · '));
   set('encryption',[t.tls_version,t.tls_cipher].filter(Boolean).join(' · '));
   set('cloudflare',[cf.colo,cf.country,cf.ray_id].filter(Boolean).join(' · '));
-  set('servertime',main?.server_time_utc);
+  const st=Date.parse(main?.server_time_utc||'');
+  if(!isNaN(st)){ serverOffset=st-Date.now(); set('servertime',fmtServer()); }
   active={v4:!!(v4&&v4.ipv4),v6:!!(v6&&v6.ipv6)};
 }
 
@@ -471,6 +478,13 @@ function render(v4,v6,main){
 // regaining connectivity, or a reported connection change — plus a slow
 // heartbeat. Otherwise IP/location/ISP stay frozen at page-load values when,
 // say, a phone hands off from Wi-Fi to cellular.
+// The badge only claims "Live" while probes actually succeed; when offline or
+// every fetch fails it goes grey until a refresh lands.
+function setLive(ok){
+  const n=el('live'); if(!n) return;
+  n.classList.toggle('stale',!ok);
+  set('live-label',ok?'Live':'Reconnecting…');
+}
 let refreshing=false,lastGood={v4:null,v6:null,main:null};
 // A null from load() means "probe failed" — which on a slow/lossy high-latency
 // link is usually a timeout, not a vanished address family. So fall back to the
@@ -482,6 +496,7 @@ function refresh(reset){
   refreshing=true;
   if(reset) lastGood={v4:null,v6:null,main:null};
   Promise.all([load(endpoints.v4),load(endpoints.v6),load(location.origin)]).then(([v4,v6,main])=>{
+    setLive(!!(v4||v6||main));
     v4=v4||lastGood.v4; v6=v6||lastGood.v6; main=main||lastGood.main;
     if(v4||v6||main){ lastGood={v4,v6,main}; render(v4,v6,main); pingAll(); }
   }).finally(()=>{ refreshing=false; });
@@ -493,6 +508,7 @@ setInterval(pingAll,5000);                                                      
 setInterval(tickClock,1000);                                                        // live local-time clock
 setInterval(()=>{ if(document.visibilityState==='visible') refresh(); },30000);     // heartbeat
 window.addEventListener('online',()=>refresh(true));
+window.addEventListener('offline',()=>setLive(false));
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') refresh(); });
 if(navigator.connection&&navigator.connection.addEventListener) navigator.connection.addEventListener('change',()=>refresh(true));
 
