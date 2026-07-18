@@ -18,6 +18,9 @@ import (
 	"github.com/oschwald/geoip2-golang/v2"
 )
 
+// The page and images are compiled into the binary, so there are no files to
+// deploy alongside it and nothing is read from disk at request time.
+//
 //go:embed web/index.html web/og.png web/favicon.ico
 var assets embed.FS
 
@@ -57,31 +60,41 @@ type browserInfo struct {
 	GPC      string `json:"global_privacy_control,omitempty"`
 }
 
+// response is the full connection snapshot, serialized as-is for JSON and
+// reformatted for the text table and HTML page. Exactly one of IPv4/IPv6 is
+// set — a TCP connection is one family or the other, never both; the browser
+// gets both by querying the v4/v6 probe hosts separately. HTTPVersion, Scheme,
+// TLS* and Cloudflare come from headers set by the proxy in front, so they are
+// empty on paths that don't supply them (e.g. TLS details via the tunnel).
 type response struct {
-	IPv4          *string        `json:"ipv4"`
-	IPv6          *string        `json:"ipv6"`
-	AddressFamily string         `json:"address_family"`
-	ReverseDNS    string         `json:"reverse_dns,omitempty"`
+	IPv4          *string         `json:"ipv4"`
+	IPv6          *string         `json:"ipv6"`
+	AddressFamily string          `json:"address_family"`
+	ReverseDNS    string          `json:"reverse_dns,omitempty"`
 	Location      location        `json:"geolocation"`
 	ISP           provider        `json:"isp"`
 	Server        *serverLocation `json:"server,omitempty"`
-	HTTPVersion   string         `json:"http_version,omitempty"`
-	Scheme        string         `json:"scheme,omitempty"`
-	TLSVersion    string         `json:"tls_version,omitempty"`
-	TLSCipher     string         `json:"tls_cipher,omitempty"`
-	ServerTime    string         `json:"server_time_utc"`
-	Cloudflare    cloudflareInfo `json:"cloudflare"`
-	Browser       browserInfo    `json:"browser"`
-	UserAgent     string         `json:"user_agent"`
+	HTTPVersion   string          `json:"http_version,omitempty"`
+	Scheme        string          `json:"scheme,omitempty"`
+	TLSVersion    string          `json:"tls_version,omitempty"`
+	TLSCipher     string          `json:"tls_cipher,omitempty"`
+	ServerTime    string          `json:"server_time_utc"`
+	Cloudflare    cloudflareInfo  `json:"cloudflare"`
+	Browser       browserInfo     `json:"browser"`
+	UserAgent     string          `json:"user_agent"`
 }
 
+// app holds everything resolved once at startup. city/asn are nil when the
+// corresponding database isn't configured — each lookup site checks for nil,
+// so a missing DB disables that feature instead of erroring. reverseLookup is
+// a field (rather than a direct call) so tests can stub it out.
 type app struct {
 	city          *geoip2.Reader
 	asn           *geoip2.Reader
 	page          *template.Template
-	publicOrigin  string
-	ipv4URL       string
-	ipv6URL       string
+	publicOrigin  string // the only Origin allowed to read JSON cross-origin
+	ipv4URL       string // injected into the page: probe host forcing IPv4
+	ipv6URL       string // injected into the page: probe host forcing IPv6
 	server        *serverLocation
 	reverseLookup func(context.Context, string) ([]string, error)
 }
@@ -109,6 +122,8 @@ func main() {
 	a.page = page
 
 	mux := http.NewServeMux()
+	// /healthz is what the page pings every 5s to measure live RTT: 204, no
+	// body, no lookups — keep it as close to a raw round-trip as possible.
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("/og.png", serveOG)
 	mux.HandleFunc("/favicon.ico", serveFavicon)
@@ -116,6 +131,8 @@ func main() {
 	mux.HandleFunc("/sitemap.xml", serveSitemap)
 	mux.HandleFunc("/", a.handle)
 
+	// Loopback by default: only the local proxies (cloudflared, the nginx
+	// probe vhosts) should be able to reach the service directly.
 	server := &http.Server{
 		Addr:              env("LISTEN_ADDR", "127.0.0.1:8080"),
 		Handler:           securityHeaders(mux),
@@ -126,6 +143,9 @@ func main() {
 	log.Fatal(server.ListenAndServe())
 }
 
+// handle picks the response format: /api or ?format=json always gets JSON
+// (regardless of client), a curl User-Agent gets the plain-text table, and
+// everything else gets the embedded HTML page.
 func (a *app) handle(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" && r.URL.Path != "/api" {
 		http.NotFound(w, r)
@@ -227,6 +247,9 @@ func serveFavicon(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) writeJSON(w http.ResponseWriter, r *http.Request) {
+	// The page on ipmutton.com fetches JSON from the v4/v6 probe hosts, which
+	// are different origins — so CORS must allow exactly that one origin (and
+	// no other site gets to read a visitor's details cross-origin).
 	if a.publicOrigin != "" && r.Header.Get("Origin") == a.publicOrigin {
 		w.Header().Set("Access-Control-Allow-Origin", a.publicOrigin)
 		w.Header().Set("Vary", "Origin")
@@ -242,6 +265,7 @@ func (a *app) writeJSON(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(out)
 }
 
+// writeText renders the snapshot as a Unicode box-drawing table for curl users.
 func (a *app) writeText(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -285,13 +309,21 @@ func (a *app) writeText(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// connectionInfo assembles the full snapshot for one request: the client IP
+// (via the trust rules in clientIP), metadata forwarded by the proxies, and
+// local GeoIP lookups. withReverse gates the reverse-DNS lookup — the only
+// network call per request — so the HTML path can skip it for a fast first
+// paint (the page's JS fetches it afterwards).
 func (a *app) connectionInfo(r *http.Request, withReverse bool) (response, error) {
 	ip, err := clientIP(r)
 	if err != nil {
 		return response{}, err
 	}
 	out := response{
-		UserAgent:   r.UserAgent(),
+		UserAgent: r.UserAgent(),
+		// The X-Client-* / X-Forwarded-Proto headers are set by the nginx probe
+		// vhosts, which terminate the client's TLS; CF-* come from Cloudflare
+		// via cloudflared. Whichever proxy is in front fills in its share.
 		HTTPVersion: r.Header.Get("X-Client-HTTP-Version"),
 		Scheme:      r.Header.Get("X-Forwarded-Proto"),
 		TLSVersion:  r.Header.Get("X-Client-TLS-Version"),
@@ -309,6 +341,11 @@ func (a *app) connectionInfo(r *http.Request, withReverse bool) (response, error
 		},
 	}
 	out.Cloudflare.Colo = cloudflareColo(out.Cloudflare.RayID)
+	// Fallbacks when no proxy header was supplied. r.Proto only describes the
+	// client's protocol when the client connected directly — behind a proxy it
+	// is just the proxy→Go hop, so it's used only for non-loopback peers.
+	// r.TLS is likewise only non-nil when this process terminates TLS itself
+	// (it never does in production: nginx and Cloudflare do).
 	if out.HTTPVersion == "" && !isLoopbackPeer(r.RemoteAddr) {
 		out.HTTPVersion = r.Proto
 	}
@@ -327,6 +364,8 @@ func (a *app) connectionInfo(r *http.Request, withReverse bool) (response, error
 			out.TLSCipher = tls.CipherSuiteName(r.TLS.CipherSuite)
 		}
 	}
+	// One connection, one family: report the address under IPv4 or IPv6 and
+	// leave the other null so the page/JSON can tell which family was used.
 	s := ip.String()
 	if ip.Is4() {
 		out.IPv4 = &s
@@ -336,6 +375,7 @@ func (a *app) connectionInfo(r *http.Request, withReverse bool) (response, error
 		out.AddressFamily = "IPv6"
 	}
 	if withReverse && a.reverseLookup != nil {
+		// Bounded so a slow PTR lookup can't stall the whole response.
 		ctx, cancel := context.WithTimeout(r.Context(), 750*time.Millisecond)
 		names, err := a.reverseLookup(ctx, ip.String())
 		cancel()
@@ -404,6 +444,8 @@ func cloudflareText(info cloudflareInfo) string {
 	return strings.Join(parts, " · ")
 }
 
+// cloudflareColo extracts the edge data-center code from a CF-Ray header,
+// whose format is "<hex id>-<colo>", e.g. "8f2a…41ce-DFW" → "DFW".
 func cloudflareColo(rayID string) string {
 	if index := strings.LastIndexByte(rayID, '-'); index >= 0 && index+1 < len(rayID) {
 		return rayID[index+1:]
@@ -435,6 +477,9 @@ func tlsVersionName(version uint16) string {
 	}
 }
 
+// writeTable prints rows as a two-column box-drawing table, sized to the
+// widest cell. Rows[0] is the header. Widths are counted in runes, not bytes,
+// so non-ASCII values don't misalign the frame.
 func writeTable(w http.ResponseWriter, rows [][2]string) {
 	fieldWidth, valueWidth := 0, 0
 	for i := range rows {
@@ -462,6 +507,11 @@ func tableValue(value string) string {
 	return strings.NewReplacer("\r", " ", "\n", " ").Replace(value)
 }
 
+// clientIP determines the visitor's real address. This is the security-
+// sensitive core of the service: forwarded headers are honored only when the
+// socket peer is loopback (one of our own proxies), so a visitor hitting the
+// service directly can't spoof an address — their headers are ignored and the
+// socket peer wins.
 func clientIP(r *http.Request) (netip.Addr, error) {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -479,6 +529,8 @@ func clientIP(r *http.Request) (netip.Addr, error) {
 			if forwarded := strings.TrimSpace(r.Header.Get(header)); forwarded != "" {
 				ip, err := netip.ParseAddr(forwarded)
 				if err == nil {
+					// Unmap turns ::ffff:a.b.c.d into plain a.b.c.d so
+					// IPv4-over-IPv6 sockets still classify as IPv4.
 					return ip.Unmap(), nil
 				}
 			}
@@ -487,6 +539,8 @@ func clientIP(r *http.Request) (netip.Addr, error) {
 	return peer.Unmap(), nil
 }
 
+// cityLocation flattens a GeoIP City record into the response's location
+// shape, using the first (most specific) subdivision as the region.
 func cityLocation(record *geoip2.City) location {
 	loc := location{
 		City:        record.City.Names.English,
@@ -535,6 +589,9 @@ func (a *app) lookupServer() *serverLocation {
 	return nil
 }
 
+// openDB memory-maps a MaxMind database. An unset path returns nil — the
+// feature is simply disabled — but a path that's set and unopenable is fatal,
+// since that's a deployment error worth failing loudly on.
 func openDB(path string) *geoip2.Reader {
 	if path == "" {
 		return nil
@@ -559,6 +616,9 @@ func env(key, fallback string) string {
 	return fallback
 }
 
+// securityHeaders wraps every response. The CSP is the enforcement behind the
+// "no third-party requests" promise: connect-src permits only the two probe
+// hosts, and nothing else may be loaded from anywhere.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
