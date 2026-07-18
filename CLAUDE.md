@@ -16,6 +16,9 @@ go test -run TestClientIPIgnoresHeaderFromNetwork .   # single test (main pkg on
 # Regenerate the embedded share image (separate module, do NOT add to main go.mod)
 cd tools/oggen && go run .       # reads map data from web/index.html, rewrites web/og.png
 # then rebuild the main binary so it re-embeds the new image
+
+# Build + ship to the live host (build, systemctl stop, install to /usr/local/bin, restart)
+./deploy                         # runs sudo; needs the systemd unit installed
 ```
 
 **Toolchain:** `go.mod` is pinned to `go 1.24` / `geoip2-golang/v2 v2.1.0` deliberately — newer releases of those modules (and `golang.org/x/image` in oggen) need Go 1.25. On a 1.24 toolchain set `GOTOOLCHAIN=local` so Go doesn't auto-download 1.25. Don't "upgrade" these to make a build pass.
