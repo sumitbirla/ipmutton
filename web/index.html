@@ -102,7 +102,7 @@
     .live.stale .dot{background:var(--faint);animation:none;box-shadow:none}
     @keyframes ping{0%{box-shadow:0 0 0 0 rgba(82,224,160,.5)}70%{box-shadow:0 0 0 9px rgba(82,224,160,0)}100%{box-shadow:0 0 0 0 rgba(82,224,160,0)}}
 
-    .eyebrow{margin:clamp(40px,8vw,68px) 2px 18px;color:var(--muted);font-size:.74rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;display:flex;align-items:center;gap:14px}
+    .eyebrow{margin:clamp(22px,4vw,34px) 2px 18px;color:var(--muted);font-size:.74rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;display:flex;align-items:center;gap:14px}
     .eyebrow::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,var(--line),transparent)}
 
     .hero{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -126,6 +126,11 @@
     @keyframes pulse{0%,100%{opacity:.42}50%{opacity:.85}}
     .meta{margin-top:14px;min-height:1.2rem;color:var(--muted);font:.8rem/1.5 var(--mono);overflow-wrap:anywhere;transition:color .35s ease}
     .meta.flash{color:var(--fam)}
+
+    .verdict{display:flex;align-items:center;gap:11px;margin:14px 2px 0;min-height:1.5rem;color:var(--muted);font-size:.82rem;flex-wrap:wrap}
+    .verdict .badge{--b:var(--faint);flex:none;font:700 .6rem/1.5 var(--sans);letter-spacing:.1em;text-transform:uppercase;padding:3px 10px;border-radius:999px;
+      color:var(--b);background:color-mix(in srgb,var(--b) 13%,transparent);border:1px solid color-mix(in srgb,var(--b) 30%,transparent)}
+    .verdict .badge.dual{--b:var(--signal)} .verdict .badge.only4{--b:var(--v4)} .verdict .badge.only6{--b:var(--v6)}
 
     .panel{margin-top:16px;padding:20px 22px;background:linear-gradient(180deg,var(--panel),var(--panel-2));border:1px solid var(--line);border-radius:16px}
     .panel-title{margin:0 0 16px;font-size:.72rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
@@ -232,6 +237,8 @@
     </article>
   </section>
 
+  <p class="verdict" id="verdict"></p>
+
   <noscript><p class="noscript">Turn on JavaScript to read your live connection, or from a terminal run <code>curl ipmutton.com</code>.</p></noscript>
 
   <section class="panel map-card" id="map-panel">
@@ -251,6 +258,7 @@
     <h2 class="panel-title">Connection details</h2>
     <div class="diag">
       <div class="stat"><span class="k">Network · ISP</span><span class="v wrap" id="network">{{if .Network}}{{.Network}}{{else}}—{{end}}</span></div>
+      <div class="stat"><span class="k">Network block</span><span class="v mono wrap" id="cidr">{{if .CIDR}}{{.CIDR}}{{else}}—{{end}}</span></div>
       <div class="stat"><span class="k">Reverse DNS</span><span class="v mono wrap" id="rdns">—</span></div>
       <div class="stat"><span class="k">Postal code</span><span class="v mono" id="postal">—</span></div>
       <div class="stat"><span class="k">Time zone</span><span class="v mono" id="timezone">—</span></div>
@@ -368,6 +376,29 @@ function setField(id,a,b){
   else { n.textContent=a||b||'—'; }
 }
 
+// Dual-stack verdict: which families answered their probe, and which one the
+// browser actually used for this page. The main site's snapshot comes through
+// Cloudflare, which forwards the real client address, so its address_family is
+// the one Happy Eyeballs settled on. Left empty (but space reserved) until both
+// probes have reported, so it never claims more than it knows.
+function verdict(v4,v6,main){
+  const n=el('verdict'); if(!n) return;
+  n.textContent='';
+  const has4=!!(v4&&v4.ipv4),has6=!!(v6&&v6.ipv6);
+  if(!has4&&!has6) return;
+  let cls,label,text;
+  if(has4&&has6){
+    const chose=main?.address_family||'';
+    cls='dual'; label='Dual-stack';
+    text=chose?'Both families reachable \u2014 your browser chose '+chose+' for this page.'
+              :'Both families reachable from this network.';
+  }else if(has4){ cls='only4'; label='IPv4 only'; text='No IPv6 route from this network.'; }
+  else{ cls='only6'; label='IPv6 only'; text='No IPv4 route from this network.'; }
+  const b=document.createElement('span'); b.className='badge '+cls; b.textContent=label;
+  const t=document.createElement('span'); t.textContent=text;
+  n.append(b,t);
+}
+
 // Self-contained dotted world map: a bit-packed land mask embedded at build time, no network calls.
 const MAP={"h":56,"latB":-56,"latT":83,"lonL":-180,"lonR":180,"mask":"AAAAAD/z9/mAAAAAAAAAAAAAAAAAA/D//+ADwAAAAYAAAAAAAAGA3z///AAAAACABwAAAAAAACAAAA//wAAAAYAP+AAAAAAABvkfgP/4AAAAME///w8AAB/3595PA/8AAH4Abf/////v4f////w8f4AAH/1/3//////yH////8+DwDAD3/////////4D////wMAcAAD7////////+8AcD//4DoAAAA+f///////0wACAP//g/AAACFP///////AYAAAB///f8AABRL///////gGAAAAP//3/AAAu/////////BAAAAA///9QAAA/////////wAAAAAP//9iAAAf////////0AAAAAD///4AAAH74c/////5AAAAAA///4AAAPleDv////4gAAAAAP//4AAADxK/5////UIAAAAAD//8AAAAY0n/f///9CAAAAAAf//AAAAH8AP////+WAAAAAAB//gAAAD/yD/////gAAAAAAAf6AAAAA///+////4AAAAAAAF8CAAAAf//vn///+AAAAAAAAvAAAAAP///9D///AAAAAAAABwcAAAD///f4f7/AAAAABAAAcQYAAA///z8D4+gAAAAAAAAB8AAAAP//++A8HwQAAAAAAAADwAAAH///2AGA8AAAAAAAAAAIAAAA///+ABgLAgAAAAAAAABHwAAH///8AICAAAAAAAAAAAD+AAB///+ABAAGAAAAAAAAAA/8AAEP//gAAUEAAAAAAAAAAf/AAAA//wAACHAAAAAAAAAAH/4AAAP/4AAATwAAAAAAAAAB//gAAD/8AAAGaBgAAAAAAAA///AAAf+AAAAggeAAAAAAAAH//wAAH/gAAADADgAAAAAAAA//8AAB/8AAAAAAEAAAAAAAAP/+AAAf/AAAAABkAAAAAAAAB//gAAH/zAAAAB5gAAAAAAAAP/4AAB/5gAAAA/YAAAAAAAAB/8AAAf8YAAAA//AAAAAAAAAf/AAAD/GAAAA//wAAAAAAAAH+AAAA/hAAAAP/+AAAAAAAAD/gAAAP4AAAAD//wAAAAAAAA/4AAAB8AAAAAf/8AAAAAAAAP8AAAAeAAAAAHj+AAAAAAAAD8AAAAAAAAAABAfgAAAAAAAB/AAAAAAAAAAAADwAAAAAAAAfAAAAAAAAAAAAAAAIAAAAAADgAAAAAAAAAAAABAEAAAAAAB4AAAAAAAAAAAAAAGAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAA=","w":140};
 MAP._b=Uint8Array.from(atob(MAP.mask),c=>c.charCodeAt(0));
@@ -431,6 +462,7 @@ function render(v4,v6,main){
   serverCity=(server&&server.location)?server.location.split(',')[0]:'';
   family('ipv4',v4,'4');
   family('ipv6',v6,'6');
+  verdict(v4,v6,main);
   userPt=null; srvPt=null;
   const geo=v4||v6||main,g=geo?.geolocation||{};
   if(g.latitude!=null&&g.longitude!=null){
@@ -463,6 +495,7 @@ function render(v4,v6,main){
   placePin('pin',userPt?userPt.lon:null,userPt?userPt.lat:null);
   placePin('pin-srv',srvPt?srvPt.lon:null,srvPt?srvPt.lat:null);
   setField('network',ispText(v4),ispText(v6));
+  setField('cidr',v4?.isp?.network,v6?.isp?.network);
   setField('rdns',v4?.reverse_dns,v6?.reverse_dns);
   const t=v4||v6||{},cf=main?.cloudflare||{};
   set('protocol',[t.scheme,t.http_version].filter(Boolean).join(' · '));

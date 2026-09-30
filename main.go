@@ -171,6 +171,7 @@ func (a *app) handle(w http.ResponseWriter, r *http.Request) {
 		IPv4:       stringOrEmpty(info.IPv4),
 		IPv6:       stringOrEmpty(info.IPv6),
 		Network:    ispText(info.ISP),
+		CIDR:       info.ISP.Network,
 		Protocol:   protocolText(info),
 		Encryption: tlsText(info),
 		ServerTime: info.ServerTime,
@@ -188,6 +189,7 @@ type pageData struct {
 	IPv4       string
 	IPv6       string
 	Network    string
+	CIDR       string
 	Protocol   string
 	Encryption string
 	ServerTime string
