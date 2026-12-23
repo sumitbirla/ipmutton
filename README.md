@@ -41,8 +41,8 @@ origin — rendered as a polished web page, as JSON, or as a plain-text table fo
 |---|---|
 | **Hero** | IPv4 address (amber) and IPv6 address (aqua), each with a copy button and a live `round-trip · NN ms to <city>` line |
 | **Map** | Dotted world map with a pin for *you* and a pin for the *server*, a connecting arc, the great-circle distance, and the fibre speed-of-light floor for that distance |
-| **Connection details** | Network · ISP (name + ASN), Reverse DNS (per-family, colour-coded), Protocol (scheme + HTTP version), Encryption (TLS version + cipher), Cloudflare edge (colo · country · ray), Server time (UTC) |
-| **Browser & command line** *(collapsible)* | User agent, browser signals (language, platform, GPC, Do Not Track), and copy-paste `curl` examples |
+| **Connection details** | Network · ISP (name + ASN), Reverse DNS (per-family, colour-coded), Protocol (scheme + HTTP version), Encryption (TLS version + cipher), Cloudflare edge (colo · country · ray), Server time (UTC), User agent |
+| **Common questions** | Short FAQ, kept identical to the FAQPage structured data by a test. The `curl` and JSON reference lives at `/docs` |
 
 ---
 

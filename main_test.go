@@ -127,7 +127,7 @@ func TestFAQStructuredDataMatchesVisibleText(t *testing.T) {
 	}
 	_, rest, _ = strings.Cut(page, `<section class="panel faq">`)
 	faq, _, _ := strings.Cut(rest, "</section>")
-	faq = strings.NewReplacer("<code>", "", "</code>", "").Replace(faq)
+	faq = strings.NewReplacer("<code>", "", "</code>", "", `<a href="/docs">`, "", "</a>", "").Replace(faq)
 	count := 0
 	for _, node := range ld.Graph {
 		for _, q := range node.MainEntity {

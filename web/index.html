@@ -51,7 +51,7 @@
           {"@type": "Question", "name": "What is the difference between IPv4 and IPv6?", "acceptedAnswer": {"@type": "Answer", "text": "IPv4 addresses look like 203.0.113.10; IPv6 addresses are longer, like 2001:db8::1. A single connection uses only one family at a time, so IP Mutton probes both and shows you each address you have."}},
           {"@type": "Question", "name": "How do I check whether I have IPv6?", "acceptedAnswer": {"@type": "Answer", "text": "Look at the IPv6 card at the top of this page. An address there means your network can reach the internet over IPv6; “No IPv6 route” means the IPv6 probe could not connect. If both cards show an address, your connection is dual-stack."}},
           {"@type": "Question", "name": "Why is the location wrong?", "acceptedAnswer": {"@type": "Answer", "text": "The location is estimated from network registration data, not from your device. It usually points at your provider, and it can be a different city altogether. A VPN or proxy shows the location of its exit server instead."}},
-          {"@type": "Question", "name": "How do I find my IP address from the command line?", "acceptedAnswer": {"@type": "Answer", "text": "Run curl ipmutton.com for a plain-text table, or curl 'https://ipmutton.com/?format=json' for JSON. Use v4.ipmutton.com or v6.ipmutton.com to force a specific address family."}},
+          {"@type": "Question", "name": "How do I find my IP address from the command line?", "acceptedAnswer": {"@type": "Answer", "text": "Run curl ipmutton.com for a plain-text table, or curl 'https://ipmutton.com/?format=json' for JSON. Use v4.ipmutton.com or v6.ipmutton.com to force a specific address family. The API docs list every command and field."}},
           {"@type": "Question", "name": "Is IP Mutton free and ad-free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. IP Mutton is free, shows no ads, sets no cookies, and makes no third-party requests."}}
         ]
       }
@@ -134,8 +134,6 @@
     .tag.v4{color:var(--on-v4);background:var(--v4)}
     .tag.v6{color:var(--on-v6);background:var(--v6)}
     .legval{min-width:0;overflow-wrap:anywhere}
-    .ua{font-family:var(--mono);font-size:.9375rem;line-height:1.6;overflow-wrap:anywhere}
-    .multiline{white-space:pre-line;line-height:1.7}
 
     .map-wrap{position:relative;width:100%;aspect-ratio:360/139;overflow:hidden}
     #map{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -160,12 +158,11 @@
     footer a{color:var(--v6);text-underline-offset:3px}
     footer a:hover{color:var(--text)}
     .noscript{margin-top:16px}
-    .noscript code,.term-intro code{font-family:var(--mono);font-size:.9em;background:var(--tint);padding:2px 5px;border-radius:4px}
+    .noscript code{font-family:var(--mono);font-size:.9em;background:var(--tint);padding:2px 5px;border-radius:4px}
 
     .term-intro{margin:0 0 16px;color:var(--muted);max-width:62ch}
     .cmds{display:flex;flex-direction:column;gap:9px}
     .cmd{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:11px 14px;background:var(--tint);border-radius:8px}
-    .cmd .prompt{color:var(--faint);font-family:var(--mono);user-select:none;flex:none}
     .cmd code{font:600 .9375rem/1.4 var(--mono);overflow-wrap:anywhere;min-width:0}
     .cmd .cmd-note{margin-left:auto;color:var(--faint);font-size:.875rem}
     .cmd .copy,.cmd .go{flex:none;border:2px solid var(--text);background:var(--ground);color:var(--text);font:700 .8125rem/1 var(--sans);padding:8px 11px;border-radius:6px;cursor:pointer;text-decoration:none}
@@ -267,8 +264,6 @@
     .tag.v4{color:var(--v4);background:color-mix(in srgb,var(--v4) 14%,transparent)}
     .tag.v6{color:var(--v6);background:color-mix(in srgb,var(--v6) 14%,transparent)}
     .legval{min-width:0;overflow-wrap:anywhere}
-    .ua{font-family:var(--mono);font-size:.82rem;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
-    .multiline{white-space:pre-line;color:var(--muted);font-size:.86rem;line-height:1.7}
 
     .map-wrap{position:relative;width:100%;aspect-ratio:360/139;border-radius:12px;overflow:hidden;background:radial-gradient(circle at 50% 42%,rgba(70,214,197,.06),transparent 72%)}
     #map{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -296,10 +291,8 @@
     .noscript code{font-family:var(--mono);color:var(--v6)}
 
     .term-intro{margin:0 0 16px;color:var(--muted);font-size:.86rem;max-width:62ch}
-    .term-intro code{font-family:var(--mono);color:var(--v6)}
     .cmds{display:flex;flex-direction:column;gap:9px}
     .cmd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 14px;background:#0b181d;border:1px solid var(--line-soft);border-radius:10px}
-    .cmd .prompt{color:var(--signal);font-family:var(--mono);user-select:none;flex:none}
     .cmd code{font:.88rem/1.4 var(--mono);color:var(--text);overflow-wrap:anywhere;min-width:0}
     .cmd .cmd-note{margin-left:auto;color:var(--faint);font-size:.72rem;white-space:nowrap}
     .cmd .copy{flex:none;border:1px solid var(--line);background:transparent;color:var(--muted);font:700 .64rem/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;padding:7px 10px;border-radius:6px;cursor:pointer;transition:color .2s,border-color .2s}
@@ -403,8 +396,6 @@
     .tag{flex:none;font:700 .6875rem/1.5 var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:0 6px;border:1px solid currentColor;border-radius:3px}
     .tag.v4{color:var(--v4)} .tag.v6{color:var(--v6)}
     .legval{min-width:0;overflow-wrap:anywhere}
-    .ua{font:.875rem/1.6 var(--mono);color:var(--muted);overflow-wrap:anywhere}
-    .multiline{white-space:pre-line;line-height:1.7}
 
     .map-wrap{position:relative;width:100%;aspect-ratio:360/139;overflow:hidden}
     #map{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -429,11 +420,10 @@
     footer a{color:var(--text);text-underline-offset:3px}
     footer a:hover{color:var(--v6)}
     .noscript{margin-top:16px}
-    .noscript code,.term-intro code{font-family:var(--mono);font-size:.85em;background:var(--tint);padding:2px 5px;border-radius:3px}
+    .noscript code{font-family:var(--mono);font-size:.85em;background:var(--tint);padding:2px 5px;border-radius:3px}
 
     .term-intro{margin:0 0 8px;color:var(--muted);max-width:62ch}
     .cmd{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid var(--line)}
-    .cmd .prompt{color:var(--v4);font-family:var(--mono);user-select:none;flex:none}
     .cmd code{font:600 .9375rem/1.4 var(--mono);overflow-wrap:anywhere;min-width:0}
     .cmd .cmd-note{margin-left:auto;color:var(--faint);font-size:.9375rem;font-style:italic}
     .cmd .copy,.cmd .go{padding:7px 12px}
@@ -461,9 +451,8 @@
   <style data-theme="minimal" media="not all">
     /* Minimalist theme: shows only the two addresses, the place and the ISP.
        Everything else on the page (map, round-trip, verdict, connection
-       details, browser and command-line sections, FAQ, footer notes) is
-       hidden here; the other themes show it. The live badge appears only when the
-       connection is lost. */
+       details, FAQ, footer notes) is hidden here; the other themes show it.
+       The live badge appears only when the connection is lost. */
     :root{
       color-scheme:light;
       --ground:#fff; --text:#111; --muted:#555; --faint:#737373;
@@ -518,7 +507,9 @@
     .bar-end{display:flex;align-items:center;gap:16px}
     .theme-sel{border:1px solid var(--muted);background:var(--ground);color:var(--text);font:600 .875rem/1.2 var(--sans);padding:7px 8px;border-radius:7px;cursor:pointer}
     .theme-sel:focus-visible{outline:3px solid var(--v6);outline-offset:3px}
-    .term-intro a{color:inherit;text-underline-offset:3px}
+    .stat-wide{grid-column:1/-1}
+    .faq a{color:inherit;text-underline-offset:3px}
+    .foot-links{flex:none}
     .faq-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:22px 36px}
     .faq h3{margin:0 0 5px;font-size:1rem;line-height:1.4;font-weight:700}
     .faq p{margin:0;color:var(--muted);max-width:62ch}
@@ -606,32 +597,9 @@
       <div class="stat"><span class="k">Encryption</span><span class="v mono" id="encryption">{{if .Encryption}}{{.Encryption}}{{else}}—{{end}}</span></div>
       <div class="stat"><span class="k">Cloudflare edge</span><span class="v mono" id="cloudflare">—</span></div>
       <div class="stat"><span class="k">Server time · UTC</span><span class="v mono" id="servertime">{{if .ServerTime}}{{.ServerTime}}{{else}}—{{end}}</span></div>
+      <div class="stat stat-wide"><span class="k">User agent</span><span class="v mono" id="ua">—</span></div>
     </div>
   </section>
-
-  <details class="more">
-  <summary>Browser &amp; command line<span class="chev" aria-hidden="true">▸</span></summary>
-  <section class="panel">
-    <h2 class="panel-title">Browser user agent</h2>
-    <div class="ua" id="ua"></div>
-  </section>
-
-  <section class="panel">
-    <h2 class="panel-title">Browser signals</h2>
-    <div class="multiline" id="browser"></div>
-  </section>
-
-  <section class="panel">
-    <h2 class="panel-title">Command line</h2>
-    <p class="term-intro">Everything here works over <code>curl</code> too — a plain-text table by default. Add <code>?format=json</code> to any URL for JSON. The <a href="/docs">API docs</a> list every field.</p>
-    <div class="cmds">
-      <div class="cmd"><span class="prompt">$</span><code>curl https://ipmutton.com</code><span class="cmd-note">Plain-text table</span><button class="copy" type="button" aria-label="Copy command">Copy</button></div>
-      <div class="cmd"><span class="prompt">$</span><code>curl 'https://ipmutton.com/?format=json'</code><span class="cmd-note">JSON · works on any URL</span><button class="copy" type="button" aria-label="Copy command">Copy</button></div>
-      <div class="cmd"><span class="prompt">$</span><code>curl https://v4.ipmutton.com</code><span class="cmd-note">Force IPv4</span><button class="copy" type="button" aria-label="Copy command">Copy</button></div>
-      <div class="cmd"><span class="prompt">$</span><code>curl https://v6.ipmutton.com</code><span class="cmd-note">Force IPv6</span><button class="copy" type="button" aria-label="Copy command">Copy</button></div>
-    </div>
-  </section>
-  </details>
 
   <!-- Support panel hidden for now; restore this block to bring it back.
   <details class="more">
@@ -655,7 +623,7 @@
       <div><h3>What is the difference between IPv4 and IPv6?</h3><p>IPv4 addresses look like <code>203.0.113.10</code>; IPv6 addresses are longer, like <code>2001:db8::1</code>. A single connection uses only one family at a time, so IP Mutton probes both and shows you each address you have.</p></div>
       <div><h3>How do I check whether I have IPv6?</h3><p>Look at the IPv6 card at the top of this page. An address there means your network can reach the internet over IPv6; “No IPv6 route” means the IPv6 probe could not connect. If both cards show an address, your connection is dual-stack.</p></div>
       <div><h3>Why is the location wrong?</h3><p>The location is estimated from network registration data, not from your device. It usually points at your provider, and it can be a different city altogether. A VPN or proxy shows the location of its exit server instead.</p></div>
-      <div><h3>How do I find my IP address from the command line?</h3><p>Run <code>curl ipmutton.com</code> for a plain-text table, or <code>curl 'https://ipmutton.com/?format=json'</code> for JSON. Use <code>v4.ipmutton.com</code> or <code>v6.ipmutton.com</code> to force a specific address family.</p></div>
+      <div><h3>How do I find my IP address from the command line?</h3><p>Run <code>curl ipmutton.com</code> for a plain-text table, or <code>curl 'https://ipmutton.com/?format=json'</code> for JSON. Use <code>v4.ipmutton.com</code> or <code>v6.ipmutton.com</code> to force a specific address family. The <a href="/docs">API docs</a> list every command and field.</p></div>
       <div><h3>Is IP Mutton free and ad-free?</h3><p>Yes. IP Mutton is free, shows no ads, sets no cookies, and makes no third-party requests.</p></div>
     </div>
   </section>
@@ -665,7 +633,7 @@
       <span>Location is estimated from network registration — it points at your provider, not your door.</span>
       <span>No cookies, no trackers, no third-party requests.</span>
     </div>
-    <span><a href="/docs">API docs</a> · <a href="/">ipmutton.com</a></span>
+    <span class="foot-links"><a href="/docs">API docs</a> · <a href="https://github.com/sumitbirla/ipmutton">Source on GitHub</a> · <a href="/">ipmutton.com</a></span>
   </footer>
 </main>
 <script>
@@ -696,12 +664,6 @@ function tickClock(){
 }
 
 el('ua').textContent=navigator.userAgent||'—';
-el('browser').textContent=[
-  ['Language',navigator.language],
-  ['Platform',navigator.userAgentData?.platform||navigator.platform],
-  ['Global Privacy Control',navigator.globalPrivacyControl===true?'on':'off'],
-  ['Do Not Track',navigator.doNotTrack||'not set']
-].filter(([,v])=>v).map(([k,v])=>k+': '+v).join('\n');
 
 function family(p,d,fam){
   const val=el(p),card=el(p+'-card'),cb=el(p+'-copy');
