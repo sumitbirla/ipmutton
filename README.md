@@ -194,6 +194,7 @@ details is a separate thing — that's only the path for the main HTML page.)
 | `GET /` | HTML page (browsers) · plain-text table (`curl`) |
 | `GET /?format=json` | JSON snapshot (any client) |
 | `GET /api` | JSON snapshot (alias of the above) |
+| `GET /docs` | API and curl documentation page (static HTML, embedded) |
 | `GET /healthz` | `204 No Content` — used by the page's live-RTT ping |
 | `GET /og.png` | OpenGraph/share image (1200×630 PNG, embedded) |
 | `GET /favicon.ico` | Site icon (16/32/48 px, embedded) |

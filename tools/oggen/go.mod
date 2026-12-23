@@ -1,4 +1,4 @@
-module ipcheck/tools/oggen
+module ipmutton/tools/oggen
 
 go 1.24.4
 

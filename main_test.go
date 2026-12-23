@@ -106,3 +106,39 @@ func TestPageRendersEndpointURLsAsJavaScriptStrings(t *testing.T) {
 		t.Fatalf("rendered page does not contain %q", want)
 	}
 }
+
+// Google requires FAQ structured data to match what visitors can see.
+func TestFAQStructuredDataMatchesVisibleText(t *testing.T) {
+	page := string(mustAsset("web/index.html"))
+	_, rest, _ := strings.Cut(page, `<script type="application/ld+json">`)
+	data, _, _ := strings.Cut(rest, "</script>")
+	var ld struct {
+		Graph []struct {
+			MainEntity []struct {
+				Name           string `json:"name"`
+				AcceptedAnswer struct {
+					Text string `json:"text"`
+				} `json:"acceptedAnswer"`
+			} `json:"mainEntity"`
+		} `json:"@graph"`
+	}
+	if err := json.Unmarshal([]byte(data), &ld); err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ = strings.Cut(page, `<section class="panel faq">`)
+	faq, _, _ := strings.Cut(rest, "</section>")
+	faq = strings.NewReplacer("<code>", "", "</code>", "").Replace(faq)
+	count := 0
+	for _, node := range ld.Graph {
+		for _, q := range node.MainEntity {
+			count++
+			want := "<h3>" + q.Name + "</h3><p>" + q.AcceptedAnswer.Text + "</p>"
+			if !strings.Contains(faq, want) {
+				t.Errorf("visible FAQ does not match structured data for %q", q.Name)
+			}
+		}
+	}
+	if visible := strings.Count(faq, "<h3>"); count == 0 || visible != count {
+		t.Errorf("%d visible questions, %d in structured data", visible, count)
+	}
+}

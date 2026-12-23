@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -21,7 +20,7 @@ import (
 // The page and images are compiled into the binary, so there are no files to
 // deploy alongside it and nothing is read from disk at request time.
 //
-//go:embed web/index.html web/og.png web/favicon.ico
+//go:embed web/index.html web/docs.html web/og.png web/favicon.ico
 var assets embed.FS
 
 type location struct {
@@ -33,6 +32,11 @@ type location struct {
 	TimeZone    string   `json:"time_zone,omitempty"`
 	Latitude    *float64 `json:"latitude,omitempty"`
 	Longitude   *float64 `json:"longitude,omitempty"`
+}
+
+// String renders "City, Region, Country", omitting unknown parts.
+func (l location) String() string {
+	return joinNonEmpty(", ", l.City, l.Region, l.Country)
 }
 
 type provider struct {
@@ -108,8 +112,6 @@ func main() {
 	}
 	a.city = openDB(os.Getenv("CITY_DB"))
 	a.asn = openDB(os.Getenv("ASN_DB"))
-	defer closeDB(a.city)
-	defer closeDB(a.asn)
 	a.server = a.lookupServer()
 	if a.server != nil {
 		log.Printf("server location: %s", a.server.Location)
@@ -125,10 +127,11 @@ func main() {
 	// /healthz is what the page pings every 5s to measure live RTT: 204, no
 	// body, no lookups — keep it as close to a raw round-trip as possible.
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	mux.HandleFunc("/og.png", serveOG)
-	mux.HandleFunc("/favicon.ico", serveFavicon)
-	mux.HandleFunc("/robots.txt", serveRobots)
-	mux.HandleFunc("/sitemap.xml", serveSitemap)
+	mux.HandleFunc("/og.png", static("image/png", 86400, mustAsset("web/og.png")))
+	mux.HandleFunc("/favicon.ico", static("image/x-icon", 604800, mustAsset("web/favicon.ico")))
+	mux.HandleFunc("/robots.txt", static("text/plain; charset=utf-8", 86400, []byte(robotsTxt)))
+	mux.HandleFunc("/sitemap.xml", static("application/xml; charset=utf-8", 86400, []byte(sitemapXML)))
+	mux.HandleFunc("/docs", static("text/html; charset=utf-8", 3600, mustAsset("web/docs.html")))
 	mux.HandleFunc("/", a.handle)
 
 	// Loopback by default: only the local proxies (cloudflared, the nginx
@@ -139,7 +142,7 @@ func main() {
 		ReadHeaderTimeout: 3 * time.Second,
 		IdleTimeout:       30 * time.Second,
 	}
-	log.Printf("ipcheck listening on %s", server.Addr)
+	log.Printf("ipmutton listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())
 }
 
@@ -210,42 +213,33 @@ func ispText(p provider) string {
 	return p.Name
 }
 
-func serveRobots(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	_, _ = w.Write([]byte("User-agent: *\nAllow: /\nSitemap: https://ipmutton.com/sitemap.xml\n"))
-}
+const robotsTxt = "User-agent: *\nAllow: /\nSitemap: https://ipmutton.com/sitemap.xml\n"
 
-func serveSitemap(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+const sitemapXML = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://ipmutton.com/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://ipmutton.com/docs</loc></url>
 </urlset>
-`))
+`
+
+// static serves a fixed body with a public cache lifetime in seconds.
+func static(contentType string, maxAge int, body []byte) http.HandlerFunc {
+	cacheControl := fmt.Sprintf("public, max-age=%d", maxAge)
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("Cache-Control", cacheControl)
+		_, _ = w.Write(body)
+	}
 }
 
-func serveOG(w http.ResponseWriter, r *http.Request) {
-	data, err := assets.ReadFile("web/og.png")
+// mustAsset reads an embedded file; go:embed guarantees it exists, so a
+// failure means the path here is wrong.
+func mustAsset(name string) []byte {
+	data, err := assets.ReadFile(name)
 	if err != nil {
-		http.NotFound(w, r)
-		return
+		log.Fatal(err)
 	}
-	w.Header().Set("Content-Type", "image/png")
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	_, _ = w.Write(data)
-}
-
-func serveFavicon(w http.ResponseWriter, r *http.Request) {
-	data, err := assets.ReadFile("web/favicon.ico")
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Content-Type", "image/x-icon")
-	w.Header().Set("Cache-Control", "public, max-age=604800")
-	_, _ = w.Write(data)
+	return data
 }
 
 func (a *app) writeJSON(w http.ResponseWriter, r *http.Request) {
@@ -277,11 +271,6 @@ func (a *app) writeText(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	locationText := strings.Join(nonEmpty(
-		out.Location.City,
-		out.Location.Region,
-		out.Location.Country,
-	), ", ")
 	ispText := out.ISP.Name
 	if out.ISP.ASN != 0 {
 		ispText = strings.TrimSpace(fmt.Sprintf("%s (AS%d)", ispText, out.ISP.ASN))
@@ -293,12 +282,12 @@ func (a *app) writeText(w http.ResponseWriter, r *http.Request) {
 
 	writeTable(w, [][2]string{
 		{"FIELD", "VALUE"},
-		{"IPv4", stringValue(out.IPv4)},
-		{"IPv6", stringValue(out.IPv6)},
+		{"IPv4", fallback(stringOrEmpty(out.IPv4))},
+		{"IPv6", fallback(stringOrEmpty(out.IPv6))},
 		{"Connected via", out.AddressFamily},
 		{"Network CIDR", fallback(out.ISP.Network)},
 		{"Reverse DNS", fallback(out.ReverseDNS)},
-		{"Location", fallback(locationText)},
+		{"Location", fallback(out.Location.String())},
 		{"Postal Code", fallback(out.Location.PostalCode)},
 		{"Time Zone", fallback(out.Location.TimeZone)},
 		{"Server", fallback(serverText)},
@@ -346,25 +335,12 @@ func (a *app) connectionInfo(r *http.Request, withReverse bool) (response, error
 	// Fallbacks when no proxy header was supplied. r.Proto only describes the
 	// client's protocol when the client connected directly — behind a proxy it
 	// is just the proxy→Go hop, so it's used only for non-loopback peers.
-	// r.TLS is likewise only non-nil when this process terminates TLS itself
-	// (it never does in production: nginx and Cloudflare do).
+	// This process never terminates TLS itself, so with no header it's http.
 	if out.HTTPVersion == "" && !isLoopbackPeer(r.RemoteAddr) {
 		out.HTTPVersion = r.Proto
 	}
 	if out.Scheme == "" {
-		if r.TLS != nil {
-			out.Scheme = "https"
-		} else {
-			out.Scheme = "http"
-		}
-	}
-	if r.TLS != nil {
-		if out.TLSVersion == "" {
-			out.TLSVersion = tlsVersionName(r.TLS.Version)
-		}
-		if out.TLSCipher == "" {
-			out.TLSCipher = tls.CipherSuiteName(r.TLS.CipherSuite)
-		}
+		out.Scheme = "http"
 	}
 	// One connection, one family: report the address under IPv4 or IPv6 and
 	// leave the other null so the page/JSON can tell which family was used.
@@ -409,13 +385,6 @@ func (a *app) connectionInfo(r *http.Request, withReverse bool) (response, error
 	return out, nil
 }
 
-func stringValue(value *string) string {
-	if value == nil {
-		return "-"
-	}
-	return *value
-}
-
 func fallback(value string) string {
 	if value == "" {
 		return "-"
@@ -423,27 +392,27 @@ func fallback(value string) string {
 	return value
 }
 
-func nonEmpty(values ...string) []string {
+// joinNonEmpty joins the values that are set, skipping empty ones.
+func joinNonEmpty(sep string, values ...string) string {
 	out := make([]string, 0, len(values))
 	for _, value := range values {
 		if value != "" {
 			out = append(out, value)
 		}
 	}
-	return out
+	return strings.Join(out, sep)
 }
 
 func protocolText(out response) string {
-	return strings.TrimSpace(strings.Join(nonEmpty(out.Scheme, out.HTTPVersion), " · "))
+	return joinNonEmpty(" · ", out.Scheme, out.HTTPVersion)
 }
 
 func tlsText(out response) string {
-	return strings.TrimSpace(strings.Join(nonEmpty(out.TLSVersion, out.TLSCipher), " · "))
+	return joinNonEmpty(" · ", out.TLSVersion, out.TLSCipher)
 }
 
 func cloudflareText(info cloudflareInfo) string {
-	parts := nonEmpty(info.Colo, info.Country, info.RayID)
-	return strings.Join(parts, " · ")
+	return joinNonEmpty(" · ", info.Colo, info.Country, info.RayID)
 }
 
 // cloudflareColo extracts the edge data-center code from a CF-Ray header,
@@ -455,28 +424,18 @@ func cloudflareColo(rayID string) string {
 	return ""
 }
 
-func isLoopbackPeer(remoteAddr string) bool {
+// peerAddr parses the socket peer's IP out of a "host:port" RemoteAddr.
+func peerAddr(remoteAddr string) (netip.Addr, error) {
 	host, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {
-		return false
+		return netip.Addr{}, err
 	}
-	ip, err := netip.ParseAddr(host)
-	return err == nil && ip.IsLoopback()
+	return netip.ParseAddr(host)
 }
 
-func tlsVersionName(version uint16) string {
-	switch version {
-	case tls.VersionTLS10:
-		return "TLS 1.0"
-	case tls.VersionTLS11:
-		return "TLS 1.1"
-	case tls.VersionTLS12:
-		return "TLS 1.2"
-	case tls.VersionTLS13:
-		return "TLS 1.3"
-	default:
-		return ""
-	}
+func isLoopbackPeer(remoteAddr string) bool {
+	ip, err := peerAddr(remoteAddr)
+	return err == nil && ip.IsLoopback()
 }
 
 // writeTable prints rows as a two-column box-drawing table, sized to the
@@ -515,11 +474,7 @@ func tableValue(value string) string {
 // service directly can't spoof an address — their headers are ignored and the
 // socket peer wins.
 func clientIP(r *http.Request) (netip.Addr, error) {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return netip.Addr{}, err
-	}
-	peer, err := netip.ParseAddr(host)
+	peer, err := peerAddr(r.RemoteAddr)
 	if err != nil {
 		return netip.Addr{}, err
 	}
@@ -583,7 +538,7 @@ func (a *app) lookupServer() *serverLocation {
 		}
 		loc := cityLocation(record)
 		return &serverLocation{
-			Location:  strings.Join(nonEmpty(loc.City, loc.Region, loc.Country), ", "),
+			Location:  loc.String(),
 			Latitude:  loc.Latitude,
 			Longitude: loc.Longitude,
 		}
@@ -603,12 +558,6 @@ func openDB(path string) *geoip2.Reader {
 		log.Fatalf("open database %s: %v", path, err)
 	}
 	return db
-}
-
-func closeDB(db *geoip2.Reader) {
-	if db != nil {
-		_ = db.Close()
-	}
 }
 
 func env(key, fallback string) string {
