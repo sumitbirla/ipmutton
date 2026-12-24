@@ -140,8 +140,8 @@ curl -s https://v4.ipmutton.com/api | jq -r .ipv4</code></pre>
       <tr><td><code>geolocation</code></td><td>Approximate city, region, country, postal code, time zone and coordinates</td></tr>
       <tr><td><code>isp</code></td><td>Network name, AS number and the network block containing the address</td></tr>
       <tr><td><code>server</code></td><td>Approximate location of the IP Mutton server</td></tr>
-      <tr><td><code>scheme</code>, <code>http_version</code></td><td>How the request arrived. The HTTP version is reported by the <code>v4</code> and <code>v6</code> hosts only.</td></tr>
-      <tr><td><code>tls_version</code>, <code>tls_cipher</code></td><td>The negotiated encryption, from the <code>v4</code> and <code>v6</code> hosts only</td></tr>
+      <tr><td><code>scheme</code>, <code>http_version</code></td><td>How the request arrived, such as <code>https</code> and <code>HTTP/2</code>. The version may be missing on plain <code>http</code> requests.</td></tr>
+      <tr><td><code>tls_version</code>, <code>tls_cipher</code></td><td>The encryption negotiated with the host you called: Cloudflare for <code>ipmutton.com</code>, the origin server for <code>v4</code> and <code>v6</code>. Cipher names can differ between them. Left out on plain <code>http</code> requests.</td></tr>
       <tr><td><code>cloudflare</code></td><td>Ray ID, data center and country, from <code>ipmutton.com</code> only</td></tr>
       <tr><td><code>browser</code></td><td>Language, platform and privacy signals, when the client sends them</td></tr>
       <tr><td><code>server_time_utc</code></td><td>Time of the response, in RFC 3339 format</td></tr>

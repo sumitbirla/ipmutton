@@ -252,6 +252,17 @@ Target: Debian/Ubuntu with `nginx`, `cloudflared`, and `certbot`. Adjust paths/n
 
 The probe hosts **must be DNS-only** — they have to reach the origin directly for the family-forcing trick (and for the TLS cert challenge) to work.
 
+Cloudflare terminates TLS for the main site and doesn't pass the details on by
+default, so `curl https://ipmutton.com` would show a blank TLS row. Add a
+**Request Header Transform Rule** matching `(http.host eq "ipmutton.com" and ssl)`
+that sets these headers dynamically:
+
+| Header | Value |
+|---|---|
+| `X-Client-TLS-Version` | `cf.tls_version` |
+| `X-Client-TLS-Cipher` | `cf.tls_cipher` |
+| `X-Client-HTTP-Version` | `http.request.version` |
+
 ### 2. GeoIP databases
 
 ```sh

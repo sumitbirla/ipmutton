@@ -69,7 +69,7 @@ type browserInfo struct {
 // set — a TCP connection is one family or the other, never both; the browser
 // gets both by querying the v4/v6 probe hosts separately. HTTPVersion, Scheme,
 // TLS* and Cloudflare come from headers set by the proxy in front, so they are
-// empty on paths that don't supply them (e.g. TLS details via the tunnel).
+// empty on paths that don't supply them (e.g. TLS details over plain http).
 type response struct {
 	IPv4          *string         `json:"ipv4"`
 	IPv6          *string         `json:"ipv6"`
@@ -280,7 +280,7 @@ func (a *app) writeText(w http.ResponseWriter, r *http.Request) {
 		serverText = out.Server.Location
 	}
 
-	writeTable(w, [][2]string{
+	rows := [][2]string{
 		{"FIELD", "VALUE"},
 		{"IPv4", fallback(stringOrEmpty(out.IPv4))},
 		{"IPv6", fallback(stringOrEmpty(out.IPv6))},
@@ -294,10 +294,13 @@ func (a *app) writeText(w http.ResponseWriter, r *http.Request) {
 		{"ISP / Network", fallback(ispText)},
 		{"HTTP", fallback(protocolText(out))},
 		{"TLS", fallback(tlsText(out))},
-		{"Cloudflare", fallback(cloudflareText(out.Cloudflare))},
-		{"Server Time", out.ServerTime},
-		{"User Agent", fallback(out.UserAgent)},
-	})
+	}
+	// The probe hosts bypass Cloudflare, so there is no edge to report there.
+	if out.Cloudflare.Colo != "" {
+		rows = append(rows, [2]string{"Cloudflare edge", out.Cloudflare.Colo})
+	}
+	rows = append(rows, [2]string{"User Agent", fallback(out.UserAgent)})
+	writeTable(w, rows)
 }
 
 // connectionInfo assembles the full snapshot for one request: the client IP
@@ -312,9 +315,10 @@ func (a *app) connectionInfo(r *http.Request, withReverse bool) (response, error
 	}
 	out := response{
 		UserAgent: r.UserAgent(),
-		// The X-Client-* / X-Forwarded-Proto headers are set by the nginx probe
-		// vhosts, which terminate the client's TLS; CF-* come from Cloudflare
-		// via cloudflared. Whichever proxy is in front fills in its share.
+		// The X-Client-* / X-Forwarded-Proto headers are set by whichever
+		// proxy terminated the client's TLS: the nginx probe vhosts, or a
+		// Cloudflare Transform Rule on the main site (see README). CF-* come
+		// from Cloudflare via cloudflared.
 		HTTPVersion: r.Header.Get("X-Client-HTTP-Version"),
 		Scheme:      r.Header.Get("X-Forwarded-Proto"),
 		TLSVersion:  r.Header.Get("X-Client-TLS-Version"),
@@ -409,10 +413,6 @@ func protocolText(out response) string {
 
 func tlsText(out response) string {
 	return joinNonEmpty(" · ", out.TLSVersion, out.TLSCipher)
-}
-
-func cloudflareText(info cloudflareInfo) string {
-	return joinNonEmpty(" · ", info.Colo, info.Country, info.RayID)
 }
 
 // cloudflareColo extracts the edge data-center code from a CF-Ray header,
