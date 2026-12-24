@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/oschwald/geoip2-golang/v2"
 )
 
 func TestClientIPTrustsHeaderFromLoopback(t *testing.T) {
@@ -155,5 +157,30 @@ func TestTextTableOmitsHostingDetails(t *testing.T) {
 		if strings.Contains(w.Body.String(), unwanted) {
 			t.Errorf("table should not contain %q:\n%s", unwanted, w.Body.String())
 		}
+	}
+}
+
+// Country-only records carry the country's center point and its time zone,
+// which would tell a visitor in Florida they are in Kansas on Central time.
+func TestCityLocationDropsCountryCenterPlaceholder(t *testing.T) {
+	lat, lon := 37.751, -97.822
+	record := &geoip2.City{}
+	record.Country.Names.English = "United States"
+	record.Country.ISOCode = "US"
+	record.Location.TimeZone = "America/Chicago"
+	record.Location.Latitude, record.Location.Longitude = &lat, &lon
+
+	loc := cityLocation(record)
+	if loc.TimeZone != "" || loc.Latitude != nil || loc.Longitude != nil {
+		t.Errorf("country-only record kept placeholder details: %+v", loc)
+	}
+	if loc.Country != "United States" || loc.CountryCode != "US" {
+		t.Errorf("country lost: %+v", loc)
+	}
+
+	record.City.Names.English = "Wichita"
+	loc = cityLocation(record)
+	if loc.TimeZone != "America/Chicago" || loc.Latitude == nil || loc.Longitude == nil {
+		t.Errorf("city-level record lost details: %+v", loc)
 	}
 }

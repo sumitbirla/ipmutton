@@ -777,18 +777,21 @@ function render(v4,v6,main){
   family('ipv6',v6,'6');
   verdict(v4,v6,main);
   userPt=null; srvPt=null;
-  const geo=v4||v6||main,g=geo?.geolocation||{};
+  // Prefer a family whose location is known beyond the country; the server omits
+  // coordinates and time zone when only the country is known.
+  const geo=[v4,v6,main].find(d=>d?.geolocation?.latitude!=null)||v4||v6||main,g=geo?.geolocation||{};
+  const flag=flagOf(g.country_code),place=locText(geo);
+  set('map-place',place?(flag?flag+' ':'')+place:'');
+  el('server-cap').hidden=true; el('map-arrow').hidden=true; el('map-dist').hidden=true;
   if(g.latitude!=null&&g.longitude!=null){
     userPt={lon:g.longitude,lat:g.latitude};
-    const flag=flagOf(g.country_code),place=locText(v4)||locText(v6)||locText(main);
-    set('map-place',(flag?flag+' ':'')+place);
     if(server&&server.latitude!=null&&server.longitude!=null){
       srvPt={lon:server.longitude,lat:server.latitude};
       set('server-place',shortPlace(server.location)); el('server-cap').hidden=false; el('map-arrow').hidden=false;
       const km=haversine(g.latitude,g.longitude,server.latitude,server.longitude),dist=el('map-dist');
       const floor=Math.round(km/100); // fiber round-trip floor: light at ~200,000 km/s
       dist.textContent=Math.round(km).toLocaleString()+' km'+(floor>0?' · ~'+floor+' ms floor':''); dist.hidden=false;
-    }else{ el('server-cap').hidden=true; el('map-arrow').hidden=true; el('map-dist').hidden=true; }
+    }
   }
   // Location detail from GeoIP: postal code, IANA time zone, and a live clock in
   // that zone. ipTZ is stashed so the clock can keep ticking between refreshes.

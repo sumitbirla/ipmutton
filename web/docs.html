@@ -137,7 +137,7 @@ curl -s https://v4.ipmutton.com/api | jq -r .ipv4</code></pre>
       <tr><td><code>ipv4</code>, <code>ipv6</code></td><td>Your address. One is set and the other is <code>null</code>, because a connection uses a single family.</td></tr>
       <tr><td><code>address_family</code></td><td><code>IPv4</code> or <code>IPv6</code></td></tr>
       <tr><td><code>reverse_dns</code></td><td>The PTR name for the address</td></tr>
-      <tr><td><code>geolocation</code></td><td>Approximate city, region, country, postal code, time zone and coordinates</td></tr>
+      <tr><td><code>geolocation</code></td><td>Approximate city, region, country, postal code, time zone and coordinates. If only the country is known, the rest is left out.</td></tr>
       <tr><td><code>isp</code></td><td>Network name, AS number and the network block containing the address</td></tr>
       <tr><td><code>server</code></td><td>Approximate location of the IP Mutton server</td></tr>
       <tr><td><code>scheme</code>, <code>http_version</code></td><td>How the request arrived, such as <code>https</code> and <code>HTTP/2</code>. The version may be missing on plain <code>http</code> requests.</td></tr>

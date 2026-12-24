@@ -501,6 +501,12 @@ func cityLocation(record *geoip2.City) location {
 	if len(record.Subdivisions) > 0 {
 		loc.Region = record.Subdivisions[0].Names.English
 	}
+	// When only the country is known, the database fills in its geographic
+	// center and that spot's time zone (rural Kansas for the US). Those look
+	// precise but are placeholders, so leave them out.
+	if loc.City == "" && loc.Region == "" {
+		loc.TimeZone, loc.Latitude, loc.Longitude = "", nil, nil
+	}
 	return loc
 }
 
