@@ -265,10 +265,42 @@ that sets these headers dynamically:
 
 ### 2. GeoIP databases
 
+Create a free [MaxMind](https://www.maxmind.com/en/geolite2/signup) account and
+license key, then install `geoipupdate`. On Debian it's in the `contrib` section
+and includes a timer that runs every Wednesday and Saturday.
+
 ```sh
-sudo mkdir -p /var/lib/GeoIP
-# Put GeoLite2-City.mmdb and GeoLite2-ASN.mmdb here, world-readable,
-# and keep them fresh with MaxMind's geoipupdate (e.g. a weekly cron/timer).
+sudo apt install geoipupdate
+sudo chmod 600 /etc/GeoIP.conf
+sudoedit /etc/GeoIP.conf
+```
+
+```
+AccountID  <your account id>
+LicenseKey <your license key>
+EditionIDs GeoLite2-City GeoLite2-ASN
+```
+
+The service opens the databases **only at startup**, so it has to be restarted
+to pick up new ones. Have systemd do that after each successful update:
+
+```sh
+sudo tee /etc/systemd/system/ipmutton-geoip.service >/dev/null <<'UNIT'
+[Unit]
+Description=Restart ipmutton to load updated GeoIP databases
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl try-restart ipmutton.service
+UNIT
+sudo mkdir -p /etc/systemd/system/geoipupdate.service.d
+sudo tee /etc/systemd/system/geoipupdate.service.d/ipmutton.conf >/dev/null <<'UNIT'
+[Unit]
+OnSuccess=ipmutton-geoip.service
+UNIT
+sudo systemctl daemon-reload
+sudo systemctl start geoipupdate   # first download
+ls -l /var/lib/GeoIP/              # expect both .mmdb files, world-readable
 ```
 
 ### 3. Build & install the binary
