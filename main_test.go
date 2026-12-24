@@ -143,22 +143,17 @@ func TestFAQStructuredDataMatchesVisibleText(t *testing.T) {
 	}
 }
 
-func TestTextTableShowsCloudflareEdgeOnlyWhenPresent(t *testing.T) {
-	for _, ray := range []string{"8f2a41ce-DFW", ""} {
-		r := httptest.NewRequest("GET", "/", nil)
-		r.RemoteAddr = "192.0.2.20:1234"
-		r.Header.Set("User-Agent", "curl/8.14.1")
-		if ray != "" {
-			r.Header.Set("CF-Ray", ray)
-		}
-		w := httptest.NewRecorder()
-		(&app{}).handle(w, r)
-		body := w.Body.String()
-		if got, want := strings.Contains(body, "│ Cloudflare edge │ DFW "), ray != ""; got != want {
-			t.Errorf("CF-Ray %q: edge row shown = %v, want %v:\n%s", ray, got, want, body)
-		}
-		if strings.Contains(body, "8f2a41ce") {
-			t.Errorf("table should not include the Ray ID:\n%s", body)
+// The table describes the visitor's connection; hosting details stay in JSON.
+func TestTextTableOmitsHostingDetails(t *testing.T) {
+	r := httptest.NewRequest("GET", "/", nil)
+	r.RemoteAddr = "192.0.2.20:1234"
+	r.Header.Set("User-Agent", "curl/8.14.1")
+	r.Header.Set("CF-Ray", "8f2a41ce-DFW")
+	w := httptest.NewRecorder()
+	(&app{server: &serverLocation{Location: "Tampa, Florida"}}).handle(w, r)
+	for _, unwanted := range []string{"Cloudflare", "DFW", "8f2a41ce", "Server", "Tampa"} {
+		if strings.Contains(w.Body.String(), unwanted) {
+			t.Errorf("table should not contain %q:\n%s", unwanted, w.Body.String())
 		}
 	}
 }

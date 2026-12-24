@@ -275,12 +275,8 @@ func (a *app) writeText(w http.ResponseWriter, r *http.Request) {
 	if out.ISP.ASN != 0 {
 		ispText = strings.TrimSpace(fmt.Sprintf("%s (AS%d)", ispText, out.ISP.ASN))
 	}
-	serverText := ""
-	if out.Server != nil {
-		serverText = out.Server.Location
-	}
 
-	rows := [][2]string{
+	writeTable(w, [][2]string{
 		{"FIELD", "VALUE"},
 		{"IPv4", fallback(stringOrEmpty(out.IPv4))},
 		{"IPv6", fallback(stringOrEmpty(out.IPv6))},
@@ -290,17 +286,11 @@ func (a *app) writeText(w http.ResponseWriter, r *http.Request) {
 		{"Location", fallback(out.Location.String())},
 		{"Postal Code", fallback(out.Location.PostalCode)},
 		{"Time Zone", fallback(out.Location.TimeZone)},
-		{"Server", fallback(serverText)},
 		{"ISP / Network", fallback(ispText)},
 		{"HTTP", fallback(protocolText(out))},
 		{"TLS", fallback(tlsText(out))},
-	}
-	// The probe hosts bypass Cloudflare, so there is no edge to report there.
-	if out.Cloudflare.Colo != "" {
-		rows = append(rows, [2]string{"Cloudflare edge", out.Cloudflare.Colo})
-	}
-	rows = append(rows, [2]string{"User Agent", fallback(out.UserAgent)})
-	writeTable(w, rows)
+		{"User Agent", fallback(out.UserAgent)},
+	})
 }
 
 // connectionInfo assembles the full snapshot for one request: the client IP
